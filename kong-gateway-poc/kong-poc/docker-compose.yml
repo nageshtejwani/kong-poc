@@ -1,0 +1,90 @@
+# =====================================================================
+#  Kong Gateway POC – fully free / OSS stack
+# =====================================================================
+#  Components
+#    kong            : Kong Gateway 3.x OSS, DB-less mode (declarative)
+#    sample-api      : tiny upstream (Node/Express) used as the real API
+#    dev-portal      : Redoc-based developer portal (static, OSS)
+#    konga (optional): community admin UI for Kong (commented out by
+#                      default – uncomment if you want a GUI)
+# ---------------------------------------------------------------------
+#  Run:        docker compose up -d
+#  Proxy:      http://localhost:8000
+#  Admin API:  http://localhost:8001
+#  Dev Portal: http://localhost:8080
+#  Sample API: http://localhost:3000  (direct, for debugging only)
+# =====================================================================
+
+services:
+
+  # ------------------------------------------------------------------
+  #  Kong Gateway – OSS, DB-less
+  # ------------------------------------------------------------------
+  kong:
+    image: kong:3.7
+    container_name: kong-gateway
+    restart: unless-stopped
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /kong/declarative/kong.yml
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_ADMIN_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_LISTEN: 0.0.0.0:8001
+      KONG_ADMIN_GUI_LISTEN: "off"
+      KONG_LOG_LEVEL: notice
+      KONG_PLUGINS: "bundled"
+    volumes:
+      - ./config:/kong/declarative
+    ports:
+      - "8000:8000"   # proxy
+      - "8443:8443"   # proxy SSL
+      - "8001:8001"   # admin API (read-only in production!)
+    depends_on:
+      - sample-api
+    healthcheck:
+      test: ["CMD", "kong", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ------------------------------------------------------------------
+  #  Sample upstream API – the "real" service Kong proxies to
+  # ------------------------------------------------------------------
+  sample-api:
+    build: ./sample-api
+    container_name: sample-api
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+
+  # ------------------------------------------------------------------
+  #  OSS Dev Portal – Redoc serving the OpenAPI spec
+  #  (Free alternative to Kong Konnect's hosted portal)
+  # ------------------------------------------------------------------
+  dev-portal:
+    image: nginx:alpine
+    container_name: dev-portal
+    restart: unless-stopped
+    volumes:
+      - ./dev-portal:/usr/share/nginx/html:ro
+    ports:
+      - "8080:80"
+
+  # ------------------------------------------------------------------
+  #  Konga – optional community admin UI
+  #  Uncomment to enable, then visit http://localhost:1337
+  # ------------------------------------------------------------------
+  # konga:
+  #   image: pantsel/konga:latest
+  #   container_name: konga
+  #   restart: unless-stopped
+  #   environment:
+  #     NODE_ENV: production
+  #   ports:
+  #     - "1337:1337"
+  #   depends_on:
+  #     - kong

@@ -1,0 +1,89 @@
+openapi: 3.0.3
+info:
+  title: Sample API – Kong POC
+  description: |
+    Demonstration API exposed via Kong Gateway. Two resource groups:
+      * **Products** – publicly browsable catalogue.
+      * **Orders**   – requires an `apikey` header, rate-limited per consumer.
+    This spec drives the developer portal (Redoc) and can be uploaded to
+    Kong Konnect's Dev Portal as-is.
+  version: "1.0.0"
+  contact:
+    name: Platform team
+    email: platform@example.com
+servers:
+  - url: http://localhost:8000
+    description: Local Kong Gateway POC
+  - url: https://api.example.com
+    description: Production
+tags:
+  - name: products
+    description: Public catalogue endpoints
+  - name: orders
+    description: Authenticated order management
+paths:
+  /v1/products:
+    get:
+      tags: [products]
+      summary: List products
+      description: Returns the catalogue. Rate-limited to 30 req/min.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductList"
+        "429":
+          description: Too many requests
+  /v1/orders:
+    get:
+      tags: [orders]
+      summary: List orders
+      security: [{ ApiKeyAuth: [] }]
+      responses:
+        "200":
+          description: OK
+        "401":
+          description: Missing or invalid API key
+    post:
+      tags: [orders]
+      summary: Create an order
+      security: [{ ApiKeyAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderInput"
+      responses:
+        "201":
+          description: Order created
+        "401":
+          description: Missing or invalid API key
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: apikey
+  schemas:
+    Product:
+      type: object
+      properties:
+        id:    { type: integer, example: 1 }
+        name:  { type: string,  example: "Kong T-Shirt" }
+        price: { type: number,  example: 19.99 }
+    ProductList:
+      type: object
+      properties:
+        count: { type: integer }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Product" }
+    OrderInput:
+      type: object
+      required: [productId, qty]
+      properties:
+        productId: { type: integer, example: 1 }
+        qty:       { type: integer, example: 2 }
